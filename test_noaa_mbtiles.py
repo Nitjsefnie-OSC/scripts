@@ -45,31 +45,35 @@ class NoaaMbtilesTest(unittest.TestCase):
         return charts
 
     def test_each_feature_becomes_a_chart(self):
+        # Input order differs from both name and objectid order, so a sort would show.
         features = [
+            feature(3, 'ncds_31b', 'https://example.test/ncds/mbtiles/ncds_31b.mbtiles',
+                    '12 01 2023, 00:00', 604.68),
             feature(1, 'ncds_01a', 'https://example.test/ncds/mbtiles/ncds_01a.mbtiles',
                     '05 28 2024, 17:35', 595.78, geometry=None),
             feature(2, 'ncds_02b', 'https://example.test/ncds/mbtiles/ncds_02b.mbtiles',
                     '03 04 2024, 09:07', 12.5,
                     geometry={'type': 'Polygon', 'coordinates': [[[0, 0], [1, 0], [1, 1], [0, 0]]]}),
-            feature(3, 'ncds_31b', 'https://example.test/ncds/mbtiles/ncds_31b.mbtiles',
-                    '12 01 2023, 00:00', 604.68),
         ]
+        titles = ['ncds_31b [604 MB]', 'ncds_01a [595 MB]', 'ncds_02b [12 MB]']
         charts = self.charts(self.run_script(features), 3)
-        for chart, f in zip(charts, features):
+        for chart, f, title in zip(charts, features, titles):
             properties = f['properties']
             self.assertEqual(chart.findtext('zipfile_location'), properties['baseline'])
             self.assertEqual(chart.findtext('number'), properties['name'])
+            self.assertEqual(chart.findtext('title'), title)
+            self.assertEqual(chart.findtext('format'), 'Sailing Chart, International Chart')
             self.assertEqual(chart.findtext('zipfile_datetime_iso8601'),
                              expected_iso8601(properties['date_creat']))
 
     def test_only_features_with_a_baseline_become_charts(self):
         features = [
             feature(1, 'ncds_01a', None, '05 28 2024, 17:35', 1.0),
-            feature(2, 'ncds_01b', 'https://example.test/ncds_01b.mbtiles', '05 28 2024, 17:36', 2.0),
-            feature(3, 'ncds_02a', NO_BASELINE_KEY, '05 28 2024, 17:37', 3.0),
-            feature(4, 'ncds_02b', 'https://example.test/ncds_02b.mbtiles', '05 28 2024, 17:38', 4.0),
-            feature(5, 'ncds_03a', None, '05 28 2024, 17:39', 5.0),
             feature(6, 'ncds_03b', 'https://example.test/ncds_03b.mbtiles', '05 28 2024, 17:40', 6.0),
+            feature(3, 'ncds_02a', NO_BASELINE_KEY, '05 28 2024, 17:37', 3.0),
+            feature(2, 'ncds_01b', 'https://example.test/ncds_01b.mbtiles', '05 28 2024, 17:36', 2.0),
+            feature(5, 'ncds_03a', None, '05 28 2024, 17:39', 5.0),
+            feature(4, 'ncds_02b', 'https://example.test/ncds_02b.mbtiles', '05 28 2024, 17:38', 4.0),
         ]
         expected = [f['properties']['baseline'] for f in features if f['properties'].get('baseline')]
         charts = self.charts(self.run_script(features), len(expected))
@@ -78,7 +82,7 @@ class NoaaMbtilesTest(unittest.TestCase):
     def test_empty_feature_list_gives_an_empty_catalog(self):
         result = self.run_script([])
         self.charts(result, 0)
-        self.assertIsNotNone(ET.fromstring(result.stdout).find('Header'))
+        self.assertEqual(ET.fromstring(result.stdout).findtext('Header/title'), 'NOAA Raster Charts MBTiles')
 
 
 if __name__ == '__main__':
